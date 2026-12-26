@@ -1,0 +1,60 @@
+name: Codex & GPT Reset Watcher
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "once — обычный запуск, test — проверка без сохранения базы"
+        required: false
+        default: "once"
+        type: choice
+        options:
+          - once
+          - test
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reset-watcher
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run reset watcher
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+          EXTRA_RSS_FEEDS: ${{ secrets.EXTRA_RSS_FEEDS }}
+          RUN_MODE: ${{ github.event.inputs.mode || 'once' }}
+        run: |
+          if [ "$RUN_MODE" = "test" ]; then
+            python reset_watcher.py --test
+          else
+            python reset_watcher.py --once
+          fi
+
+      - name: Save state.json
+        run: |
+          if [ -f state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: update watcher state [skip ci]"
+              git push
+            fi
+          fi
