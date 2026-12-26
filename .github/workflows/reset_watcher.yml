@@ -2,7 +2,7 @@ name: Codex & GPT Reset Watcher
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       mode:
